@@ -1,3 +1,7 @@
+# Adapted from LLMs-from-scratch by Sebastian Raschka (https://github.com/rasbt/LLMs-from-scratch).
+# Copyright 2023-2026 Sebastian Raschka. Licensed under the Apache License 2.0;
+# see LICENSE-APACHE-2.0.txt. Changed by Demir Cücü for this repository.
+
 import tiktoken
 import torch
 import torch.nn as nn

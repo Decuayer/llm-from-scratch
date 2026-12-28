@@ -1,152 +1,105 @@
-# LLM from Scratch: Architecture, Pretraining, and Fine-Tuning in PyTorch
+# LLM from Scratch
 
-A zero-framework, production-oriented implementation of an autoregressive Large Language Model (GPT-2 architecture) built natively in PyTorch. This repository covers the complete lifecycle of generative language models: tokenization, causal self-attention mechanisms, transformer architecture, pretraining on unlabeled data, supervised fine-tuning for classification, and instruction fine-tuning.
+Study notebooks that build a GPT-2-style language model step by step in PyTorch, following Sebastian Raschka's book *Build a Large Language Model (From Scratch)*.
 
 ## Overview
 
-The purpose of this repository is to construct, train, and fine-tune a Large Language Model from first principles. By eschewing high-level wrapper libraries, every mathematical and architectural layer is transparent, configurable, and mathematically verifiable.
+This is a learning project. The notebooks work through text tokenization, attention and the GPT model architecture with small, runnable steps. The code follows the book closely; it is not an original model or a production library.
 
-The project is structured into three progressive development phases:
-1. Architecture and Foundations: Building the data pipeline, attention mechanism, and GPT-2 transformer blocks.
-2. Pretraining on Unlabeled Data: Implementing training loops, cross-entropy loss functions, perplexity tracking, and checkpointing.
-3. Fine-Tuning and Alignment: Adapting the base model for downstream classification tasks and instruction-following capabilities.
+## Status
 
-## Repository Roadmap and Structure
+**Work in progress: 3 of 6 planned notebooks.** The model is **not trained**, so it generates random text.
 
-```
-.
-|-- .gitignore
-|-- requirements.txt
-|-- README.md
-|-- LICENSE
-|-- gpt_modules.py
-|-- the-verdict.txt
-|-- 01_data_preprocessing_and_tokenization.ipynb
-|-- 02_multihead_attention_mechanisms.ipynb
-|-- 03_gpt2_architecture_implementation.ipynb
-|-- 04_pretraining_on_unlabeled_data.ipynb
-|-- 05_finetuning_for_text_classification.ipynb
-`-- 06_instruction_finetuning.ipynb
-```
-
-### Module Specifications
-
-- 01_data_preprocessing_and_tokenization.ipynb (Status: Implemented)
-  Implements raw text ingestion, Byte-Pair Encoding (BPE) via tiktoken, sliding-window sequence chunking, custom PyTorch Dataset and DataLoader classes, and the integration of token and learned positional embeddings.
-
-- 02_multihead_attention_mechanisms.ipynb (Status: Implemented)
-  Formulates attention mechanics: self-attention dot products, trainable projections for Query, Key, and Value matrices, causal upper-triangular masking to preserve autoregressive constraints, and vectorized multi-head attention heads.
-
-- 03_gpt2_architecture_implementation.ipynb (Status: Implemented)
-  Assembles the core transformer: Pre-Layer Normalization, Gaussian Error Linear Units (GELU), feed-forward sub-networks with residual skip connections, model parameter scaling, and autoregressive greedy decoding.
-
-- 04_pretraining_on_unlabeled_data.ipynb (Status: In Progress)
-  Implements self-supervised pretraining on raw text: cross-entropy loss computation over vocabulary logits, training and validation tracking via perplexity, learning rate scheduling with warmup, and weight transfer from pretrained open weights.
-
-- 05_finetuning_for_text_classification.ipynb (Status: Planned)
-  Adapts the pretrained backbone for sequence classification: replacing the autoregressive language modeling head with a linear classification head, parameter freezing strategies, and fine-tuning on labeled text datasets.
-
-- 06_instruction_finetuning.ipynb (Status: Planned)
-  Implements supervised instruction alignment: prompt-response dataset formatting, selective loss masking over prompt tokens, supervised instruction tuning, and response evaluation.
-
-- gpt_modules.py
-  Shared modular repository components, including Dataset loaders (`GPTDatasetV1`, `create_dataloader_v1`) and the foundational `MultiHeadAttention` class.
-
-- the-verdict.txt
-  Sample public-domain text corpus used for data pipeline verification and tokenization benchmarking.
-
-## Architectural Specifications
-
-The model follows the standard GPT-2 (124M parameter) baseline configuration:
-
-| Parameter | Value | Description |
+| Notebook | Topic | State |
 |---|---|---|
-| Vocabulary Size (vocab_size) | 50,257 | BPE tokenizer vocabulary size |
-| Context Length (context_length) | 1,024 | Maximum input sequence tokens |
-| Embedding Dimension (emb_dim) | 768 | Hidden state size across all layers |
-| Number of Heads (n_heads) | 12 | Parallel attention heads |
-| Number of Layers (n_layers) | 12 | Stacked Transformer blocks |
-| Dropout Rate (drop_rate) | 0.1 | Regularization probability |
-| QKV Bias (qkv_bias) | False | Bias parameters in projection layers |
+| 01 | Tokenization, data loading, embeddings | Written, with saved outputs |
+| 02 | Self-attention, causal and multi-head attention | Written, with saved outputs |
+| 03 | GPT model and greedy text generation | Written, with saved outputs |
+| 04 | Pretraining | Not started in this repository |
+| 05 | Fine-tuning for classification | Not started |
+| 06 | Instruction fine-tuning | Not started |
 
-## Mathematical Formulations
+The saved outputs are from earlier runs. A clean run of all notebooks was not tested for this README.
 
-### Causal Multi-Head Attention
+## Features
 
-Given an input tensor X in R^(B x T x D_in):
+- Two simple tokenizers, then GPT-2 byte-pair encoding through `tiktoken`
+- Sliding-window dataset and data loader
+- Token and positional embeddings
+- Self-attention, causal masking, dropout and multi-head attention
+- Layer normalization, GELU feed-forward layers and shortcut connections
+- GPT model in the 124M configuration, with greedy decoding
 
-Q = X W_q,  K = X W_k,  V = X W_v
+## Architecture
 
-Scaled causal dot-product attention with upper-triangular masking matrix M:
+```mermaid
+flowchart LR
+  T["Text"] --> B["BPE tokens"] --> E["Token + position<br/>embeddings"]
+  E --> X["12 transformer blocks<br/>attention + feed-forward"]
+  X --> N["LayerNorm"] --> H["Output layer<br/>50,257 logits"]
+```
 
-Attention(Q, K, V) = softmax((Q K^T / sqrt(d_k)) + M) V
+| Setting | Value |
+|---|---|
+| Vocabulary | 50,257 |
+| Context length | 1,024 |
+| Embedding size | 768 |
+| Attention heads | 12 |
+| Transformer blocks | 12 |
+| Dropout | 0.1 |
 
-where M_{i,j} = 0 for i >= j and M_{i,j} = -infinity for i < j.
+The model has 163,009,536 parameters. Without the separate output layer it has 124,412,160, the count usually quoted for GPT-2 small, which shares those weights with the token embedding.
 
-### Transformer Block Operations
+`gpt_modules.py` holds the data loader and attention class that notebook 03 reuses.
 
-The pre-layer normalization configuration applies normalization prior to multi-head attention and feed-forward transformations:
+## Tech Stack
 
-X_1 = X + MultiHeadAttention(LayerNorm(X))
-X_out = X_1 + FeedForward(LayerNorm(X_1))
-
-where the FeedForward sub-layer is defined as:
-
-FeedForward(Z) = Linear_2(GELU(Linear_1(Z)))
-
-### Pretraining Objective
-
-The model minimizes the empirical negative log-likelihood (Cross-Entropy Loss) across the sequence length T:
-
-Loss = - (1 / T) sum_{t=1}^T log P(x_t | x_1, x_2, ..., x_{t-1})
-
-Perplexity is tracked alongside training loss as:
-
-Perplexity = exp(Loss)
+Python, PyTorch, tiktoken, Matplotlib, Jupyter
 
 ## Getting Started
 
-### Prerequisites
+Not tested in a fresh environment.
 
-- Python 3.10 or higher
-- PyTorch 2.2 or higher
-- JupyterLab or VS Code Jupyter extension
-
-### Environment Setup
-
-1. Clone the repository:
 ```bash
-git clone https://github.com/<your-username>/llm-from-scratch-pytorch.git
-cd llm-from-scratch-pytorch
-```
-
-2. Initialize and activate an isolated virtual environment:
-```bash
+git clone https://github.com/Decuayer/llm-from-scratch.git
+cd llm-from-scratch
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-3. Install requirements:
-```bash
-pip install --upgrade pip
 pip install -r requirements.txt
-```
-
-### Execution Order
-
-Launch the environment with JupyterLab:
-```bash
 jupyter lab
 ```
 
-Execute notebooks sequentially to trace the model lifecycle:
-1. `01_data_preprocessing_and_tokenization.ipynb`
-2. `02_multihead_attention_mechanisms.ipynb`
-3. `03_gpt2_architecture_implementation.ipynb`
-4. `04_pretraining_on_unlabeled_data.ipynb`
-5. `05_finetuning_for_text_classification.ipynb`
-6. `06_instruction_finetuning.ipynb`
+Open the notebooks in order. `tiktoken` downloads the GPT-2 vocabulary on first use.
+
+## Known Limitations
+
+- There are no trained weights, training loop or evaluation yet.
+- Notebook 01 does not run from top to bottom: some cells use variables that are defined later, and one cell raises a `KeyError` on purpose to show an unknown word.
+- `requirements.txt` includes packages for later chapters, such as TensorFlow, that the current notebooks do not use.
+- There are no automated tests.
+
+## Roadmap
+
+1. Make all three notebooks run from top to bottom
+2. Notebook 04: loss, training loop and loading pretrained weights
+3. Notebook 05: classification fine-tuning
+4. Notebook 06: instruction fine-tuning
+5. Tests for `gpt_modules.py`
+
+## Contributors
+
+- Demir Cücü
+
+### Source and attribution
+
+The structure, examples and much of the code follow:
+
+> Sebastian Raschka, *Build a Large Language Model (From Scratch)*, Manning, 2024, ISBN 978-1633437166.
+> Code: [rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch), Copyright 2023–2026 Sebastian Raschka, Apache License 2.0.
+
+`the-verdict.txt` is the short story *The Verdict* by Edith Wharton (1908), downloaded from the same repository.
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+- Original parts of this repository: [MIT License](LICENSE).
+- Code adapted from *LLMs-from-scratch*: [Apache License 2.0](LICENSE-APACHE-2.0.txt), Copyright 2023–2026 Sebastian Raschka. This covers the three notebooks and `gpt_modules.py`, which were changed for this repository.
